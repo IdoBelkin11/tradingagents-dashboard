@@ -142,6 +142,21 @@ h1, h2, h3, h4 { letter-spacing: -.01em; }
 [data-testid="stChatMessage"] { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4); direction: rtl; }
 
 
+/* agent reports */
+.report { direction: rtl; text-align: right; font-size: .93rem; line-height: 1.75; color: #D5DCE6; overflow-wrap: anywhere; }
+.report p, .report li { margin: 0 0 var(--s2); unicode-bidi: isolate; }
+.report h1, .report h2, .report h3, .report h4 { font-size: 1rem; font-weight: 700; color: var(--text); margin: var(--s4) 0 var(--s2); padding: 0; }
+.report h1:first-child, .report h2:first-child, .report h3:first-child { margin-top: 0; }
+.report ul, .report ol { padding-right: var(--s5); padding-left: 0; margin: 0 0 var(--s3); }
+.report strong { color: var(--text); }
+.report hr { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
+.report blockquote { border-right: 3px solid var(--accent); border-left: 0; margin: var(--s3) 0; padding: var(--s1) var(--s3); color: var(--muted); }
+.report .tbl { overflow-x: auto; margin: var(--s3) 0; border: 1px solid var(--line); border-radius: 10px; }
+.report table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+.report th, .report td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
+.report th { background: var(--card2); color: var(--text); font-weight: 700; white-space: nowrap; }
+.report code { direction: ltr; unicode-bidi: isolate; background: var(--card2); padding: 0 4px; border-radius: 4px; }
+
 /* running view */
 .run .run-top { display: flex; justify-content: space-between; align-items: flex-start; }
 .run .sym { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
@@ -252,7 +267,22 @@ MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview",
 
 def show_html(h: str):
     """Render raw HTML. Lines are joined so Markdown can't mistake indented lines for code."""
-    st.markdown("".join(line.strip() for line in h.splitlines()), unsafe_allow_html=True)
+    # st.html, not st.markdown: Markdown would turn "$430 … $435" into math and re-parse symbols.
+    st.html(" ".join(line.strip() for line in h.splitlines()))
+
+
+def report_html(md: str) -> str:
+    """Agent reports are Markdown with tables and lists; render them as clean right-to-left HTML."""
+    import markdown as mdlib
+
+    md = re.sub(r"^.*FINAL TRANSACTION PROPOSAL.*$", "", md or "", flags=re.M)  # internal marker for the agents
+    body = mdlib.markdown(md, extensions=["tables", "sane_lists"])
+    body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
+    return f'<div class="report" dir="rtl">{body}</div>'
+
+
+def show_report(md: str):
+    show_html(report_html(md))
 
 
 def esc(s) -> str:
@@ -337,6 +367,15 @@ def patch_upstream():
                 if delay:
                     time.sleep(delay)
                 try:
+                    lang = getattr(_ctx, "language", "English")
+                    if (lang != "English" and isinstance(input, str) and "Return ONLY valid JSON" not in input
+                            and "Write your entire response in" not in input):
+                        # TradingAgents keeps its debate agents in English; ask them for the chosen language too.
+                        input = input + f"\n\nWrite your entire response in {lang}."
+                    elif (lang != "English" and isinstance(input, list) and input and isinstance(input[0], dict)
+                            and input[0].get("role") == "system" and "Write your entire response in" not in str(input[0])):
+                        input = [dict(input[0], content=input[0]["content"] + f" Write your entire response in {lang}, "
+                                 "but keep the line 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' in English.")] + input[1:]
                     return original(llm, input, config, **kwargs)
                 except Exception as e:  # noqa: BLE001
                     last, msg = e, str(e)
@@ -613,6 +652,7 @@ def run_analysis(job, symbol, date, language, model, rounds, analysts):
             job["outputs"].append({"t": stamp, "icon": icon, "who": who, "text": text, "body": body})
 
     _ctx.emit = emit
+    _ctx.language = language
 
     def set_working(node):
         for n, s in status.items():
@@ -822,7 +862,8 @@ STEPS = [("analysts", "אנליסטים", "📊"), ("research", "מחקר", "⚖
 
 
 def excerpt(md: str, n=230) -> str:
-    t = re.sub(r"[#*_>`|]+", " ", md or "")
+    t = re.sub(r"^.*FINAL TRANSACTION PROPOSAL.*$", "", md or "", flags=re.M)
+    t = re.sub(r"[#*_>`|]+", " ", t)
     t = re.sub(r"\s+", " ", t).strip()
     return t[:n].rsplit(" ", 1)[0] + "…" if len(t) > n else t
 
@@ -877,8 +918,8 @@ def live_view(job_id):
 
     outs = job["outputs"]
     if outs or job["fetches"]:
-        section("🗂️ מה הסוכנים אמרו", "החדש למעלה")
-    for o in reversed(outs):
+        section("🗂️ מה הסוכנים אמרו", "כרטיסים חדשים נוספים למטה")
+    for idx, o in enumerate(outs):
         with st.container(border=True):
             fetched = job["fetches"].get(next((n for n, v in AGENTS.items() if v[1] == o["who"]), ""), [])
             chips = "".join(f'<span class="chip">{esc(f)}</span>' for f in fetched[:12])
@@ -886,8 +927,8 @@ def live_view(job_id):
 <div class="out-head"><span class="who">{o['icon']} {esc(o['who'])}</span><span class="k">{esc(o['text'])} · {o['t']}</span></div>
 {f'<div class="chips">{chips}</div>' if chips else ''}
 <div class="ex">{esc(excerpt(o['body']))}</div>""")
-            with st.expander("קרא הכל"):
-                st.markdown(o["body"])
+            with st.expander("קרא הכל", key=f"out-{job_id}-{idx}"):
+                show_report(o["body"])
 
 
 # ----------------------------------------------------------------------------- results view
@@ -902,7 +943,7 @@ def show_results(r, name, price):
         if s:
             show_html(conclusions_html(s))
         else:
-            st.markdown(r["reports"].get("Portfolio Manager", ""))
+            show_report(r["reports"].get("Portfolio Manager", ""))
 
     with tabs[1]:
         nodes = [n for n in AGENTS if n in agents_s or n in r["reports"]]
@@ -917,9 +958,9 @@ def show_results(r, name, price):
                 st.markdown(f"**{he}**")
                 d = debate_sum[offset + i] if offset + i < len(debate_sum) else None
                 if d and (d.get("summary") or d.get("verdict")):
-                    st.markdown(d.get("summary") or d.get("verdict"))
-                with st.expander("הטיעון המלא (באנגלית)"):
-                    st.markdown(strip_speaker(txt))
+                    show_html(f'<div class="report">{esc(d.get("summary") or d.get("verdict"))}</div>')
+                with st.expander("הטיעון המלא"):
+                    show_report(strip_speaker(txt))
 
     def show_judge(node, title, expander_title):
         if r["reports"].get(node):
@@ -928,9 +969,9 @@ def show_results(r, name, price):
                 st.markdown(f"**{title}**")
                 v = agents_s.get(node, {})
                 if v.get("verdict"):
-                    st.markdown(v["verdict"])
+                    show_html(f'<div class="report">{esc(v["verdict"])}</div>')
                 with st.expander(expander_title):
-                    st.markdown(r["reports"][node])
+                    show_report(r["reports"][node])
 
     with tabs[2]:
         st.caption("החוקר השורי והחוקר הדובי מתווכחים על בסיס דוחות האנליסטים, ומנהל המחקר מכריע.")
@@ -948,11 +989,10 @@ def show_results(r, name, price):
             if r["reports"].get(node):
                 icon, he, _ = AGENTS[node]
                 with st.expander(f"{icon} {he}"):
-                    st.markdown(r["reports"][node])
+                    show_report(r["reports"][node])
 
     with tabs[5]:
-        st.markdown('<div class="card">' + "".join(feed_html(*row[:4]) for row in r["log"]) + "</div>",
-                    unsafe_allow_html=True)
+        show_html('<div class="card">' + "".join(feed_html(*row[:4]) for row in r["log"]) + "</div>")
 
     md = [f"# {r['symbol']} · {r['date']}", f"**החלטה: {r['rating']}**", ""]
     if s.get("headline"):
