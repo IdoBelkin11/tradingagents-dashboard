@@ -143,6 +143,8 @@ h1, h2, h3, h4 { letter-spacing: -.01em; }
 
 
 /* agent reports */
+.report.ltr, .report.ltr th, .report.ltr td { direction: ltr; text-align: left; }
+.report.ltr ul, .report.ltr ol { padding-left: var(--s5); padding-right: 0; }
 .report { direction: rtl; text-align: right; font-size: .93rem; line-height: 1.75; color: #D5DCE6; overflow-wrap: anywhere; }
 .report p, .report li { margin: 0 0 var(--s2); unicode-bidi: isolate; }
 .report h1, .report h2, .report h3, .report h4 { font-size: 1rem; font-weight: 700; color: var(--text); margin: var(--s4) 0 var(--s2); padding: 0; }
@@ -278,6 +280,10 @@ def report_html(md: str) -> str:
     md = re.sub(r"^.*FINAL TRANSACTION PROPOSAL.*$", "", md or "", flags=re.M)  # internal marker for the agents
     body = mdlib.markdown(md, extensions=["tables", "sane_lists"])
     body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
+    hebrew = len(re.findall(r"[\u0590-\u05FF]", md))
+    latin = len(re.findall(r"[A-Za-z]", md))
+    if latin > 4 * max(hebrew, 1):  # an English-only text (older runs): show it left-to-right so punctuation sits right
+        return f'<div class="report ltr" dir="ltr">{body}</div>'
     return f'<div class="report" dir="rtl">{body}</div>'
 
 
