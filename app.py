@@ -208,6 +208,11 @@ STANCE_HE = {"bullish": ("שורי", "bull"), "bearish": ("דובי", "bear"), "
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-pro-preview"]
 
 
+def show_html(h: str):
+    """Render raw HTML. Lines are joined so Markdown can't mistake indented lines for code."""
+    st.markdown("".join(line.strip() for line in h.splitlines()), unsafe_allow_html=True)
+
+
 def esc(s) -> str:
     return html.escape(str(s))
 
@@ -469,14 +474,21 @@ def build_summary(llm, symbol, date, rating, reports, research_turns, risk_turns
     parts.append(f"## Portfolio Manager\n{final[:6000]}")
     names = list(reports) + sorted({n for n, _ in research_turns + risk_turns}) + ["Research Manager", "Trader", "Portfolio Manager"]
     prompt = SUMMARY_PROMPT.format(symbol=symbol, date=date, rating=rating, agent_names=", ".join(names), body="\n\n".join(parts))
-    raw = text_of(llm.invoke(prompt).content)
-    raw = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
-    m = re.search(r"\{.*\}", raw, re.S)
-    return json.loads(m.group(0) if m else raw)
+    last_err = None
+    for _ in range(2):  # the model occasionally returns slightly broken JSON; one retry is enough
+        raw = text_of(llm.invoke(prompt).content)
+        raw = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
+        m = re.search(r"\{.*\}", raw, re.S)
+        try:
+            return json.loads(m.group(0) if m else raw, strict=False)
+        except ValueError as e:
+            last_err = e
+    raise last_err
 
 
 # ----------------------------------------------------------------------------- the run
-def run_analysis(symbol, date, language, model, rounds, analysts):
+def run_analysis(job, symbol, date, language, model, rounds, analysts):
+    """Runs in a background thread. Touches no Streamlit API; reports progress through `job`."""
     from tradingagents.default_config import DEFAULT_CONFIG
     from tradingagents.graph.trading_graph import TradingAgentsGraph
 
@@ -500,15 +512,9 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
     order = [ANALYSTS[a][0] for a in ANALYSTS if a in analysts]
     status[order[0]] = "work"
 
-    section("🗺️ מפת הסוכנים", "מי עובד עכשיו")
-    pipe = st.empty()
-    pipe.markdown(pipeline_html(status, notes), unsafe_allow_html=True)
-    progress = st.progress(0.0, text="מתחיל…")
-    section("📡 מה קורה עכשיו", "פיד חי")
-    feed = st.container(height=380, border=True)
-
-    t0 = time.time()
-    log = []
+    job["status"], job["notes"] = status, notes
+    t0 = job["started"]
+    log = job["log"]
     reports, research_turns, risk_turns = {}, [], []
     tool_counts = {}
 
@@ -516,11 +522,6 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
         elapsed = time.time() - t0
         stamp = f"{int(elapsed // 60)}:{int(elapsed % 60):02d}"
         log.append((stamp, icon, who, text, body))
-        with feed:
-            st.markdown(feed_html(stamp, icon, who, text), unsafe_allow_html=True)
-            if body:
-                with st.expander("הצג את מה שנכתב"):
-                    st.markdown(body)
 
     def set_working(node):
         for n, s in status.items():
@@ -535,7 +536,7 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
     def bump(label):
         nonlocal steps
         steps += 1
-        progress.progress(min(steps / total_steps, 1.0), text=label)
+        job["progress"], job["progress_text"] = min(steps / total_steps, 1.0), label
 
     emit("🚀", "מערכת", f"התחלת ניתוח של {symbol} לתאריך {date} עם {model}")
     warm_price_cache(symbol, date)
@@ -623,9 +624,8 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
                 bump("מנהל התיק החליט")
                 set_working(None)
 
-            pipe.markdown(pipeline_html(status, notes), unsafe_allow_html=True)
 
-    progress.progress(1.0, text="מסכם תוצאות…")
+    job["progress"], job["progress_text"] = 1.0, "מסכם תוצאות…"
     rating = text_of(ta.process_signal(final_state["final_trade_decision"])).strip().upper()
     rating = next((r for r in RATINGS if r in rating), rating)
     emit("🏁", "מערכת", f"דירוג סופי: {rating}")
@@ -641,7 +641,6 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
         emit("🧾", "מערכת", "סיכום המסקנות מוכן")
     except Exception as e:
         emit("⚠️", "מערכת", f"לא הצלחתי לבנות סיכום מובנה ({e}); הדוחות המלאים זמינים למטה")
-    progress.empty()
 
     return {
         "symbol": symbol, "date": date, "model": model, "rating": rating,
@@ -651,23 +650,121 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
     }
 
 
+
+# ----------------------------------------------------------------------------- background jobs
+# An analysis runs in a server thread, not in the browser session, so leaving the page
+# (switching apps, locking the phone) doesn't stop it. The job id lives in the URL (?job=...),
+# so coming back to the same address reconnects to it. Finished results are saved to disk.
+RESULTS_DIR = os.path.join(WORK_DIR, "saved")
+os.makedirs(RESULTS_DIR, exist_ok=True)
+
+
+@st.cache_resource
+def job_store() -> dict:
+    return {}
+
+
+def start_job(params: dict, name, price) -> str:
+    import threading
+    import uuid
+
+    job_id = uuid.uuid4().hex[:10]
+    job = {"id": job_id, "params": params, "name": name, "price": price, "state": "running",
+           "started": time.time(), "log": [], "status": {}, "notes": {}, "progress": 0.0,
+           "progress_text": "מתחיל…", "result": None, "error": None}
+    job_store()[job_id] = job
+
+    def work():
+        try:
+            result = run_analysis(job, **params)
+            result.update(name=name, price=price, id=job_id, finished=time.time())
+            with open(os.path.join(RESULTS_DIR, f"{job_id}.json"), "w", encoding="utf-8") as f:
+                json.dump(result, f, ensure_ascii=False)
+            job["result"], job["state"] = result, "done"
+        except Exception as e:
+            job["error"], job["state"] = str(e), "error"
+
+    threading.Thread(target=work, daemon=True, name=f"analysis-{job_id}").start()
+    return job_id
+
+
+def get_job(job_id):
+    job = job_store().get(job_id)
+    if job:
+        return job
+    path = os.path.join(RESULTS_DIR, f"{job_id}.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            result = json.load(f)
+        return {"id": job_id, "state": "done", "result": result}
+    return None
+
+
+def saved_results(limit=15):
+    files = sorted((os.path.join(RESULTS_DIR, f) for f in os.listdir(RESULTS_DIR) if f.endswith(".json")),
+                   key=os.path.getmtime, reverse=True)[:limit]
+    out = []
+    for p in files:
+        try:
+            with open(p, encoding="utf-8") as f:
+                r = json.load(f)
+            out.append(r)
+        except Exception:
+            pass
+    return out
+
+
+def quota_message(err: str) -> str:
+    if "RESOURCE_EXHAUSTED" in err or "429" in err:
+        return ("נגמרה המכסה היומית החינמית של Gemini למודל הזה. בחר מודל אחר בהגדרות הניתוח, "
+                "או הפעל חיוב ב-Google AI Studio (ניתוח עולה סנטים בודדים).")
+    return f"הניתוח נכשל: {err}"
+
+
+@st.fragment(run_every=2)
+def live_view(job_id):
+    job = get_job(job_id)
+    if not job:
+        st.warning("הניתוח הזה כבר לא זמין (ייתכן שהשרת הופעל מחדש). אפשר להריץ אותו שוב.")
+        return
+    if job["state"] == "running":
+        p = job["params"]
+        elapsed = int(time.time() - job["started"])
+        st.info(f"⏳ מנתח את {p['symbol']} כבר {elapsed // 60}:{elapsed % 60:02d} דקות. "
+                "אפשר לצאת מהדף ולחזור, הניתוח ממשיך לרוץ בשרת.")
+        section("🗺️ מפת הסוכנים", "מי עובד עכשיו")
+        show_html(pipeline_html(job["status"], job["notes"]))
+        st.progress(job["progress"], text=job["progress_text"])
+        section("📡 מה קורה עכשיו", "פיד חי · החדש למעלה")
+        with st.container(height=380, border=True):
+            for stamp, icon, who, text, body in reversed(job["log"]):
+                st.markdown(feed_html(stamp, icon, who, text), unsafe_allow_html=True)
+                if body:
+                    with st.expander("הצג את מה שנכתב"):
+                        st.markdown(body)
+    elif job["state"] == "error":
+        st.error(quota_message(job["error"] or ""))
+    else:
+        st.rerun()  # done: redraw the full page with the results
+
+
 # ----------------------------------------------------------------------------- results view
 def show_results(r, name, price):
     s = r.get("summary") or {}
     agents_s = s.get("agents") or {}
-    st.markdown(decision_html(r, s, name, price), unsafe_allow_html=True)
+    show_html(decision_html(r, s, name, price))
 
     tabs = st.tabs(["🧾 מסקנות", "🤖 הסוכנים", "🐂 שור מול דוב 🐻", "🛡️ סיכונים", "📑 דוחות", "📡 יומן"])
 
     with tabs[0]:
         if s:
-            st.markdown(conclusions_html(s), unsafe_allow_html=True)
+            show_html(conclusions_html(s))
         else:
             st.markdown(r["reports"].get("Portfolio Manager", ""))
 
     with tabs[1]:
         nodes = [n for n in AGENTS if n in agents_s or n in r["reports"]]
-        st.markdown(verdicts_html(nodes, agents_s), unsafe_allow_html=True)
+        show_html(verdicts_html(nodes, agents_s))
 
     debate_sum = s.get("debate") or []
 
@@ -766,33 +863,31 @@ if query:
         name = info.get("longName") or info.get("shortName") or ""
         if len(hist):
             price = float(hist.iloc[-1])
-            st.markdown(stock_card(symbol, name or symbol, hist, info), unsafe_allow_html=True)
+            show_html(stock_card(symbol, name or symbol, hist, info))
             st.altair_chart(price_chart(hist), width="stretch")
     except Exception:
         st.info("לא הצלחתי למשוך גרף מחיר, אבל אפשר עדיין להריץ ניתוח.")
 
+job_id = st.query_params.get("job")
 if st.button("🚀  הרץ ניתוח", type="primary", disabled=not symbol or not analysts, width="stretch"):
-    st.caption("ניתוח מלא לוקח בדרך כלל 3 עד 10 דקות. השאר את העמוד פתוח ותראה כל סוכן בזמן שהוא עובד.")
-    try:
-        result = run_analysis(symbol, str(date), language, model, rounds, analysts)
-        result["name"], result["price"] = name, price
-        st.session_state.setdefault("history", []).append(result)
-        st.session_state.current = result
-    except Exception as e:
-        if "RESOURCE_EXHAUSTED" in str(e) or "429" in str(e):
-            st.error("נגמרה המכסה היומית החינמית של Gemini למודל הזה. בחר מודל אחר בהגדרות הניתוח, "
-                     "או הפעל חיוב ב-Google AI Studio (ניתוח עולה סנטים בודדים).")
-        else:
-            st.error(f"הניתוח נכשל: {e}")
+    params = dict(symbol=symbol, date=str(date), language=language, model=model, rounds=rounds, analysts=analysts)
+    job_id = start_job(params, name, price)
+    st.query_params["job"] = job_id
 
-cur = st.session_state.get("current")
-if cur:
-    section("🏁 התוצאה")
-    show_results(cur, cur.get("name", ""), cur.get("price"))
+if job_id:
+    job = get_job(job_id)
+    if job and job["state"] == "done":
+        cur = job["result"]
+        section("🏁 התוצאה")
+        show_results(cur, cur.get("name", ""), cur.get("price"))
+    else:
+        live_view(job_id)
 
-if st.session_state.get("history"):
-    with st.expander(f"🕘 ניתוחים קודמים ({len(st.session_state.history)})"):
-        for i, h in enumerate(reversed(st.session_state.history)):
-            if st.button(f"{h['symbol']} · {h['date']} · {h['rating']}", key=f"h{i}", width="stretch"):
-                st.session_state.current = h
+past = saved_results()
+if past:
+    with st.expander(f"🕘 ניתוחים קודמים ({len(past)})"):
+        for r in past:
+            label = f"{r['symbol']} · {r['date']} · {r['rating']}"
+            if st.button(label, key=f"h{r['id']}", width="stretch"):
+                st.query_params["job"] = r["id"]
                 st.rerun()
