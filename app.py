@@ -141,6 +141,38 @@ h1, h2, h3, h4 { letter-spacing: -.01em; }
 
 [data-testid="stChatMessage"] { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4); direction: rtl; }
 
+
+/* running view */
+.run .run-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.run .sym { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.run .k, .k { font-size: .78rem; color: var(--muted); }
+.run .timer { text-align: left; }
+.run .timer .big { font-size: 1.6rem; font-weight: 800; direction: ltr; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); margin: var(--s5) 0 var(--s4); position: relative; }
+.steps::before { content: ""; position: absolute; top: 17px; right: 10%; left: 10%; height: 2px; background: var(--line); }
+.step { text-align: center; position: relative; }
+.step .c { width: 36px; height: 36px; border-radius: 50%; margin: 0 auto var(--s1); display: grid; place-items: center;
+           background: var(--card2); border: 2px solid var(--line); font-size: 15px; position: relative; }
+.step .l { font-size: .72rem; color: var(--muted); }
+.step.done .c { background: rgba(52,199,123,.18); border-color: var(--bull); color: var(--bull); font-weight: 800; }
+.step.active .c { border-color: var(--accent); box-shadow: 0 0 0 5px rgba(76,141,255,.18); animation: pulse 1.4s infinite; }
+.step.active .l { color: var(--text); font-weight: 700; }
+.now { display: flex; align-items: center; gap: var(--s2); background: var(--card2); border-radius: 12px; padding: var(--s3); font-size: .92rem; }
+.now span:last-child { color: var(--muted); margin-inline-start: auto; font-size: .82rem; }
+.pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; animation: pulse 1.1s infinite; }
+.bar { height: 6px; background: var(--card2); border-radius: 999px; overflow: hidden; margin-top: var(--s3); }
+.bar div { height: 100%; background: linear-gradient(90deg,#4C8DFF,#6A5CFF); border-radius: 999px; transition: width .6s; }
+.out-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
+.out-head .who { font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s2) 0; }
+.chip { font-size: .7rem; padding: 2px 8px; border-radius: 999px; background: var(--card2); color: #AFC0D8; direction: ltr; }
+.ex { font-size: .9rem; color: #C9D2DF; line-height: 1.65; margin: var(--s2) 0 var(--s3); }
+.stRadio [role="radiogroup"] { gap: var(--s2); flex-wrap: nowrap; }
+.stRadio [role="radiogroup"] label { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0; }
+.stRadio [role="radiogroup"] label:has(input:checked) { border-color: var(--accent); background: rgba(76,141,255,.10); }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius: var(--r) !important; border-color: var(--line) !important; background: var(--card); }
+.stock .sub2 { font-size: .8rem; color: var(--muted); }
+
 @media (max-width: 900px) {
   .pipeline { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .pipeline .team:last-child { grid-column: 1 / -1; }
@@ -149,7 +181,13 @@ h1, h2, h3, h4 { letter-spacing: -.01em; }
   .block-container { padding: var(--s4) var(--s3) 48px !important; }
   .hero h1 { font-size: 1.45rem; }
   .hero .logo { width: 38px; height: 38px; font-size: 19px; }
-  .stock .px { font-size: 1.6rem; }
+  .stock .px { font-size: 1.5rem; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: var(--s3); }
+  .stat { padding: 6px var(--s2); }
+  .stat .v { font-size: .92rem; }
+  .card { padding: var(--s3); }
+  .step .c { width: 30px; height: 30px; font-size: 13px; }
+  .steps::before { top: 14px; }
   .decision { grid-template-columns: 1fr; padding: var(--s4); gap: var(--s3); }
   .decision .badge { min-width: 0; }
   .grid2, .grid2b { grid-template-columns: 1fr; }
@@ -197,6 +235,9 @@ TOOL_HE = {
     "get_cashflow": "תזרים מזומנים",
     "get_income_statement": "דוח רווח והפסד",
 }
+IND_LABEL = {"close_50_sma": "SMA 50", "close_200_sma": "SMA 200", "close_10_ema": "EMA 10", "macd": "MACD",
+             "macds": "MACD Signal", "macdh": "MACD Hist", "rsi": "RSI", "boll": "Bollinger", "boll_ub": "Bollinger ↑",
+             "boll_lb": "Bollinger ↓", "atr": "ATR", "vwma": "VWMA", "mfi": "MFI"}
 RATINGS = {
     "BUY": ("קנייה", "#1a7f37"),
     "OVERWEIGHT": ("משקל יתר", "#4c9a2a"),
@@ -205,6 +246,7 @@ RATINGS = {
     "SELL": ("מכירה", "#cf222e"),
 }
 STANCE_HE = {"bullish": ("שורי", "bull"), "bearish": ("דובי", "bear"), "neutral": ("ניטרלי", "neutral")}
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash"]
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-pro-preview"]
 
 
@@ -278,6 +320,52 @@ def patch_upstream():
     if not hasattr(yfm, "pd"):
         yfm.pd = pd
 
+    # Gemini sometimes answers "503 high demand" or per-minute 429s. Retry with backoff, then
+    # fall back to another Gemini model, so one busy moment doesn't kill a 5-minute analysis.
+    from tradingagents.llm_clients.google_client import NormalizedChatGoogleGenerativeAI as G
+
+    if getattr(G, "_dashboard_patched", False):
+        return
+    original = G.invoke
+
+    def invoke(self, input, config=None, **kwargs):
+        models = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
+        last = None
+        for i, model in enumerate(models):
+            llm = self if i == 0 else self.model_copy(update={"model": model})
+            for delay in (0, 3, 8, 20):
+                if delay:
+                    time.sleep(delay)
+                try:
+                    return original(llm, input, config, **kwargs)
+                except Exception as e:  # noqa: BLE001
+                    last, msg = e, str(e)
+                    busy = any(x in msg for x in ("UNAVAILABLE", "503", "500", "INTERNAL", "overloaded", "high demand"))
+                    per_minute = ("RESOURCE_EXHAUSTED" in msg or "429" in msg) and "PerDay" not in msg
+                    out_of_quota = ("RESOURCE_EXHAUSTED" in msg or "429" in msg or "NOT_FOUND" in msg) and not per_minute
+                    if busy or per_minute:
+                        notify(f"המודל {model} עמוס, מנסה שוב…")
+                        continue
+                    if out_of_quota:
+                        break
+                    raise
+            if i + 1 < len(models):
+                notify(f"עובר למודל {models[i + 1]}")
+        raise last
+
+    G.invoke = invoke
+    G._dashboard_patched = True
+
+
+_ctx = __import__("threading").local()
+
+
+def notify(text):
+    """Send a note from deep inside an LLM call to the running job's feed, if there is one."""
+    fn = getattr(_ctx, "emit", None)
+    if fn:
+        fn("🔁", "מערכת", text)
+
 
 def warm_price_cache(symbol: str, date: str):
     """Download the price file once up front, so parallel indicator calls don't read a half-written cache."""
@@ -334,13 +422,11 @@ def stock_card(symbol, name, hist, info):
         stats.append(("מכפיל רווח", f"{info['trailingPE']:.1f}"))
     if info.get("fiftyTwoWeekLow") and info.get("fiftyTwoWeekHigh"):
         stats.append(("טווח 52 שבועות", f"{info['fiftyTwoWeekLow']:,.0f} – {info['fiftyTwoWeekHigh']:,.0f}"))
-    if info.get("sector"):
-        stats.append(("סקטור", info["sector"]))
     cls = "up" if day >= 0 else "down"
     return f"""
 <div class="card">
   <div class="stock">
-    <div><div class="name">{esc(name)}</div><div class="sym">{esc(symbol)}</div></div>
+    <div><div class="name">{esc(name)}</div><div class="sym">{esc(symbol)}</div><div class="sub2">{esc(info.get("sector", ""))}</div></div>
     <div style="text-align:left"><div class="px">{price:,.2f} <span style="font-size:.9rem;color:var(--muted)">{esc(cur)}</span></div>
       <span class="pill {cls}"><span style="direction:ltr;unicode-bidi:isolate">{day:+.2f}%</span> היום</span></div>
   </div>
@@ -367,7 +453,7 @@ def price_chart(hist):
                           color=alt.Gradient(gradient="linear", x1=1, x2=1, y1=1, y2=0,
                                              stops=[alt.GradientStop(color="rgba(0,0,0,0)", offset=0),
                                                     alt.GradientStop(color=color + "55", offset=1)]))
-    return (area).properties(height=220).configure_view(strokeWidth=0).configure(background="transparent")
+    return (area).properties(height=170).configure_view(strokeWidth=0).configure(background="transparent")
 
 
 def decision_html(r, s, name, price):
@@ -513,6 +599,7 @@ def run_analysis(job, symbol, date, language, model, rounds, analysts):
     status[order[0]] = "work"
 
     job["status"], job["notes"] = status, notes
+    job["now"] = order[0]
     t0 = job["started"]
     log = job["log"]
     reports, research_turns, risk_turns = {}, [], []
@@ -522,6 +609,10 @@ def run_analysis(job, symbol, date, language, model, rounds, analysts):
         elapsed = time.time() - t0
         stamp = f"{int(elapsed // 60)}:{int(elapsed % 60):02d}"
         log.append((stamp, icon, who, text, body))
+        if body:
+            job["outputs"].append({"t": stamp, "icon": icon, "who": who, "text": text, "body": body})
+
+    _ctx.emit = emit
 
     def set_working(node):
         for n, s in status.items():
@@ -529,6 +620,7 @@ def run_analysis(job, symbol, date, language, model, rounds, analysts):
                 status[n] = "done" if n in reports or notes.get(n, "").startswith("סבב") else "wait"
         if node:
             status[node] = "work"
+        job["now"] = node
 
     total_steps = len(order) + 2 * rounds + 1 + 3 * rounds + 1 + 1
     steps = 0
@@ -566,6 +658,8 @@ def run_analysis(job, symbol, date, language, model, rounds, analysts):
                         tool_counts[node] = tool_counts.get(node, 0) + 1
                         arg = ", ".join(f"{v}" for k, v in (c.get("args") or {}).items() if k not in ("curr_date", "look_back_days"))
                         emit(icon, he, f"מושך {TOOL_HE.get(c['name'], c['name'])}" + (f" ({arg})" if arg else ""))
+                        ind = (c.get("args") or {}).get("indicator")
+                        job["fetches"].setdefault(node, []).append(IND_LABEL.get(ind, ind.upper()) if ind else TOOL_HE.get(c["name"], c["name"]))
                     notes[node] = f"{tool_counts[node]} שאילתות"
                     set_working(node)
                 elif upd.get(report_key):
@@ -671,7 +765,7 @@ def start_job(params: dict, name, price) -> str:
     job_id = uuid.uuid4().hex[:10]
     job = {"id": job_id, "params": params, "name": name, "price": price, "state": "running",
            "started": time.time(), "log": [], "status": {}, "notes": {}, "progress": 0.0,
-           "progress_text": "מתחיל…", "result": None, "error": None}
+           "progress_text": "מתחיל…", "result": None, "error": None, "outputs": [], "fetches": {}, "now": None}
     job_store()[job_id] = job
 
     def work():
@@ -716,36 +810,84 @@ def saved_results(limit=15):
 
 def quota_message(err: str) -> str:
     if "RESOURCE_EXHAUSTED" in err or "429" in err:
-        return ("נגמרה המכסה היומית החינמית של Gemini למודל הזה. בחר מודל אחר בהגדרות הניתוח, "
-                "או הפעל חיוב ב-Google AI Studio (ניתוח עולה סנטים בודדים).")
-    return f"הניתוח נכשל: {err}"
+        return ("נגמרה המכסה החינמית של Gemini לכל המודלים להיום. אפשר לנסות שוב מחר, "
+                "או להפעיל חיוב ב-Google AI Studio (ניתוח עולה סנטים בודדים).")
+    if any(x in err for x in ("UNAVAILABLE", "503", "high demand", "overloaded")):
+        return "השרתים של Gemini עמוסים כרגע גם אחרי כמה ניסיונות. נסה שוב בעוד כמה דקות."
+    return f"הניתוח נכשל: {err[:300]}"
 
 
-@st.fragment(run_every=2)
+STEPS = [("analysts", "אנליסטים", "📊"), ("research", "מחקר", "⚖️"), ("trader", "מסחר", "🧑‍💼"),
+         ("risk", "סיכונים", "🛡️"), ("pm", "החלטה", "🏛️")]
+
+
+def excerpt(md: str, n=230) -> str:
+    t = re.sub(r"[#*_>`|]+", " ", md or "")
+    t = re.sub(r"\s+", " ", t).strip()
+    return t[:n].rsplit(" ", 1)[0] + "…" if len(t) > n else t
+
+
+def run_card_html(job) -> str:
+    p = job["params"]
+    elapsed = int(time.time() - job["started"])
+    prog = job.get("progress") or 0
+    eta_total = elapsed / prog if prog > 0.15 else 60 * (2 if len(p["analysts"]) <= 2 else 5)
+    left = max(int(eta_total - elapsed), 0)
+    now = job.get("now")
+    now_team = AGENTS[now][2] if now in AGENTS else None
+    team_idx = next((i for i, t in enumerate(STEPS) if t[0] == now_team), len(STEPS) if prog >= 1 else 0)
+    steps = []
+    for i, (key, label, icon) in enumerate(STEPS):
+        cls = "done" if i < team_idx else ("active" if i == team_idx else "")
+        mark = "✓" if cls == "done" else icon
+        steps.append(f'<div class="step {cls}"><div class="c">{mark}</div><div class="l">{label}</div></div>')
+    if now in AGENTS:
+        icon, he, _ = AGENTS[now]
+        fetched = len(job["fetches"].get(now, []))
+        doing = f"אוסף נתונים ({fetched})" if fetched and now in job["fetches"] and job["status"].get(now) == "work" and AGENTS[now][2] == "analysts" else "חושב וכותב…"
+        now_html = f'<div class="now"><span class="pdot"></span><b>{icon} {esc(he)}</b><span>{doing}</span></div>'
+    else:
+        now_html = '<div class="now"><span class="pdot"></span><b>מסכם את המסקנות…</b></div>'
+    return f"""
+<div class="card run">
+  <div class="run-top">
+    <div><div class="k">מנתח את</div><div class="sym">{esc(p['symbol'])}</div></div>
+    <div class="timer"><div class="big">{elapsed // 60}:{elapsed % 60:02d}</div><div class="k">נותרו כ-{max(left // 60, 1) if left else 0} דק׳</div></div>
+  </div>
+  <div class="steps">{"".join(steps)}</div>
+  {now_html}
+  <div class="bar"><div style="width:{max(prog, .03) * 100:.0f}%"></div></div>
+  <div class="k" style="margin-top:8px">💡 אפשר לצאת מהדף ולחזור. הניתוח ממשיך לרוץ בשרת.</div>
+</div>"""
+
+
+@st.fragment(run_every=3)
 def live_view(job_id):
     job = get_job(job_id)
     if not job:
         st.warning("הניתוח הזה כבר לא זמין (ייתכן שהשרת הופעל מחדש). אפשר להריץ אותו שוב.")
         return
-    if job["state"] == "running":
-        p = job["params"]
-        elapsed = int(time.time() - job["started"])
-        st.info(f"⏳ מנתח את {p['symbol']} כבר {elapsed // 60}:{elapsed % 60:02d} דקות. "
-                "אפשר לצאת מהדף ולחזור, הניתוח ממשיך לרוץ בשרת.")
-        section("🗺️ מפת הסוכנים", "מי עובד עכשיו")
-        show_html(pipeline_html(job["status"], job["notes"]))
-        st.progress(job["progress"], text=job["progress_text"])
-        section("📡 מה קורה עכשיו", "פיד חי · החדש למעלה")
-        with st.container(height=380, border=True):
-            for stamp, icon, who, text, body in reversed(job["log"]):
-                st.markdown(feed_html(stamp, icon, who, text), unsafe_allow_html=True)
-                if body:
-                    with st.expander("הצג את מה שנכתב"):
-                        st.markdown(body)
-    elif job["state"] == "error":
+    if job["state"] == "done":
+        st.rerun()  # redraw the full page with the results
+    if job["state"] == "error":
         st.error(quota_message(job["error"] or ""))
-    else:
-        st.rerun()  # done: redraw the full page with the results
+        return
+
+    show_html(run_card_html(job))
+
+    outs = job["outputs"]
+    if outs or job["fetches"]:
+        section("🗂️ מה הסוכנים אמרו", "החדש למעלה")
+    for o in reversed(outs):
+        with st.container(border=True):
+            fetched = job["fetches"].get(next((n for n, v in AGENTS.items() if v[1] == o["who"]), ""), [])
+            chips = "".join(f'<span class="chip">{esc(f)}</span>' for f in fetched[:12])
+            show_html(f"""
+<div class="out-head"><span class="who">{o['icon']} {esc(o['who'])}</span><span class="k">{esc(o['text'])} · {o['t']}</span></div>
+{f'<div class="chips">{chips}</div>' if chips else ''}
+<div class="ex">{esc(excerpt(o['body']))}</div>""")
+            with st.expander("קרא הכל"):
+                st.markdown(o["body"])
 
 
 # ----------------------------------------------------------------------------- results view
@@ -852,12 +994,30 @@ with st.expander("⚙️ הגדרות ניתוח", expanded=False):
     labels = {k: f"{v[1]} {v[2]}" for k, v in ANALYSTS.items()}
     analysts = st.multiselect("אנליסטים", list(ANALYSTS), default=list(ANALYSTS), format_func=labels.get)
 
-symbol, name, price = None, "", None
+symbol = None
 if query:
     cands = resolve_ticker(query)
     labels_ = [c[1] for c in cands]
     choice = st.selectbox("בחר מניה", labels_) if len(labels_) > 1 else labels_[0]
     symbol = dict((c[1], c[0]) for c in cands)[choice]
+
+# A job in the URL takes the screen (running or finished) unless the user picked a different stock.
+job_id = st.query_params.get("job")
+job = get_job(job_id) if job_id else None
+job_symbol = (job.get("params") or job.get("result") or {}).get("symbol") if job else None
+
+if job and (not symbol or symbol == job_symbol):
+    if st.button("➕  ניתוח חדש", width="stretch"):
+        del st.query_params["job"]
+        st.rerun()
+    if job["state"] == "done":
+        cur = job["result"]
+        section("🏁 התוצאה")
+        show_results(cur, cur.get("name", ""), cur.get("price"))
+    else:
+        live_view(job_id)
+elif symbol:
+    name, price = "", None
     try:
         hist, info = snapshot(symbol)
         name = info.get("longName") or info.get("shortName") or ""
@@ -868,20 +1028,14 @@ if query:
     except Exception:
         st.info("לא הצלחתי למשוך גרף מחיר, אבל אפשר עדיין להריץ ניתוח.")
 
-job_id = st.query_params.get("job")
-if st.button("🚀  הרץ ניתוח", type="primary", disabled=not symbol or not analysts, width="stretch"):
-    params = dict(symbol=symbol, date=str(date), language=language, model=model, rounds=rounds, analysts=analysts)
-    job_id = start_job(params, name, price)
-    st.query_params["job"] = job_id
-
-if job_id:
-    job = get_job(job_id)
-    if job and job["state"] == "done":
-        cur = job["result"]
-        section("🏁 התוצאה")
-        show_results(cur, cur.get("name", ""), cur.get("price"))
-    else:
-        live_view(job_id)
+    mode = st.radio("סוג ניתוח", ["⚡ מהיר · כ-2 דק׳", "🔬 מלא · כ-5 דק׳"], index=1, horizontal=True,
+                    label_visibility="collapsed",
+                    help="מהיר: אנליסט טכני ופונדמנטלי בלבד. מלא: כל ארבעת האנליסטים (כולל חדשות וסנטימנט).")
+    run_analysts = ["market", "fundamentals"] if mode.startswith("⚡") else analysts
+    if st.button("🚀  הרץ ניתוח", type="primary", disabled=not run_analysts, width="stretch"):
+        params = dict(symbol=symbol, date=str(date), language=language, model=model, rounds=rounds, analysts=run_analysts)
+        st.query_params["job"] = start_job(params, name, price)
+        st.rerun()
 
 past = saved_results()
 if past:
