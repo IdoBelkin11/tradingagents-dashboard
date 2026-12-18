@@ -267,10 +267,40 @@ FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-pro-preview"]
 
 
+# The model occasionally slips a look-alike Arabic letter (or a stray CJK/Cyrillic one) into Hebrew words.
+_AR2HE = str.maketrans({
+    "ا": "א", "أ": "א", "إ": "א", "آ": "א", "ب": "ב", "ت": "ת", "ث": "ת", "ج": "ג", "ح": "ח", "خ": "כ",
+    "د": "ד", "ذ": "ז", "ر": "ר", "ز": "ז", "س": "ס", "ش": "ש", "ص": "צ", "ض": "צ", "ط": "ט", "ظ": "ט",
+    "ع": "ע", "غ": "ג", "ف": "פ", "ق": "ק", "ك": "כ", "ل": "ל", "م": "מ", "ن": "נ", "ه": "ה", "ة": "ה",
+    "و": "ו", "ي": "י", "ى": "י", "ء": "", "ئ": "י", "ؤ": "ו", "،": ",", "؛": ";", "؟": "?", "ـ": "",
+})
+_FOREIGN = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF"
+                      r"\u0400-\u04FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]")
+
+
+def clean_text(t):
+    """Keep Hebrew output purely Hebrew: map Arabic look-alikes to Hebrew, drop other stray scripts."""
+    if not isinstance(t, str) or not _FOREIGN.search(t):
+        return t
+    return _FOREIGN.sub("", t.translate(_AR2HE))
+
+
+def clean_deep(x):
+    if isinstance(x, str):
+        return clean_text(x)
+    if isinstance(x, list):
+        return [clean_deep(i) for i in x]
+    if isinstance(x, tuple):
+        return tuple(clean_deep(i) for i in x)
+    if isinstance(x, dict):
+        return {k: clean_deep(v) for k, v in x.items()}
+    return x
+
+
 def show_html(h: str):
     """Render raw HTML. Lines are joined so Markdown can't mistake indented lines for code."""
     # st.html, not st.markdown: Markdown would turn "$430 … $435" into math and re-parse symbols.
-    st.html(" ".join(line.strip() for line in h.splitlines()))
+    st.html(clean_text(" ".join(line.strip() for line in h.splitlines())))
 
 
 def report_html(md: str) -> str:
@@ -375,12 +405,16 @@ def patch_upstream():
                     if (lang != "English" and isinstance(input, str) and "Return ONLY valid JSON" not in input
                             and "Write your entire response in" not in input):
                         # TradingAgents keeps its debate agents in English; ask them for the chosen language too.
-                        input = input + f"\n\nWrite your entire response in {lang}."
+                        input = input + f"\n\nWrite your entire response in {lang}." + (
+                            " Use only Hebrew letters (never Arabic letters) for Hebrew words." if lang == "Hebrew" else "")
                     elif (lang != "English" and isinstance(input, list) and input and isinstance(input[0], dict)
                             and input[0].get("role") == "system" and "Write your entire response in" not in str(input[0])):
                         input = [dict(input[0], content=input[0]["content"] + f" Write your entire response in {lang}, "
                                  "but keep the line 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' in English.")] + input[1:]
-                    return original(llm, input, config, **kwargs)
+                    resp = original(llm, input, config, **kwargs)
+                    if isinstance(resp.content, str):
+                        resp.content = clean_text(resp.content)
+                    return resp
                 except Exception as e:  # noqa: BLE001
                     last, msg = e, str(e)
                     busy = any(x in msg for x in ("UNAVAILABLE", "503", "500", "INTERNAL", "overloaded", "high demand"))
@@ -815,6 +849,7 @@ def start_job(params: dict, name, price) -> str:
     def work():
         try:
             result = run_analysis(job, **params)
+            result = clean_deep(result)
             result.update(name=name, price=price, id=job_id, finished=time.time())
             with open(os.path.join(RESULTS_DIR, f"{job_id}.json"), "w", encoding="utf-8") as f:
                 json.dump(result, f, ensure_ascii=False)
@@ -942,7 +977,7 @@ def is_english(md: str) -> bool:
     return latin > 4 * max(hebrew, 1)
 
 
-TRANSLATE_PROMPT = ("Translate the following Markdown text into fluent, natural Hebrew. Keep the Markdown structure "
+TRANSLATE_PROMPT = ("Translate the following Markdown text into fluent, natural Hebrew, using only Hebrew letters (never Arabic letters). Keep the Markdown structure "
                     "(headings, lists, tables, bold), all numbers, prices, dates, tickers and technical indicator "
                     "names (RSI, MACD, SMA...). Output only the translation.\n\n---\n\n")
 
