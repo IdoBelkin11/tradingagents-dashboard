@@ -14,7 +14,11 @@ import time
 
 import pandas as pd
 import streamlit as st
+import tempfile
 import yfinance as yf
+
+WORK_DIR = os.path.join(tempfile.gettempdir(), "tradingagents")
+os.makedirs(WORK_DIR, exist_ok=True)
 
 st.set_page_config(page_title="TradingAgents · ניתוח מניות", page_icon="📈", layout="wide")
 
@@ -481,7 +485,10 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
     config.update(
         llm_provider="google", deep_think_llm=model, quick_think_llm=model, backend_url=None,
         output_language=language, max_debate_rounds=rounds, max_risk_discuss_rounds=rounds,
-        results_dir=os.path.join(os.getcwd(), "results"),
+        # The installed package folder is read-only on Streamlit Cloud, so keep caches in a temp folder.
+        project_dir=WORK_DIR,
+        data_cache_dir=os.path.join(WORK_DIR, "dataflows", "data_cache"),
+        results_dir=os.path.join(WORK_DIR, "results"),
     )
     ta = TradingAgentsGraph(selected_analysts=analysts, config=config)
 
