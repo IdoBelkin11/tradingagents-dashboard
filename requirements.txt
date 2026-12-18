@@ -1,0 +1,2 @@
+streamlit>=1.40
+tradingagents @ git+https://github.com/TauricResearch/TradingAgents.git@v0.2.3
