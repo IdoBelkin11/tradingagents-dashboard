@@ -280,9 +280,7 @@ def report_html(md: str) -> str:
     md = re.sub(r"^.*FINAL TRANSACTION PROPOSAL.*$", "", md or "", flags=re.M)  # internal marker for the agents
     body = mdlib.markdown(md, extensions=["tables", "sane_lists"])
     body = body.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
-    hebrew = len(re.findall(r"[\u0590-\u05FF]", md))
-    latin = len(re.findall(r"[A-Za-z]", md))
-    if latin > 4 * max(hebrew, 1):  # an English-only text (older runs): show it left-to-right so punctuation sits right
+    if is_english(md):  # an English-only text (older runs): show it left-to-right so punctuation sits right
         return f'<div class="report ltr" dir="ltr">{body}</div>'
     return f'<div class="report" dir="rtl">{body}</div>'
 
@@ -938,10 +936,64 @@ def live_view(job_id):
 
 
 # ----------------------------------------------------------------------------- results view
+def is_english(md: str) -> bool:
+    hebrew = len(re.findall(r"[\u0590-\u05FF]", md or ""))
+    latin = len(re.findall(r"[A-Za-z]", md or ""))
+    return latin > 4 * max(hebrew, 1)
+
+
+TRANSLATE_PROMPT = ("Translate the following Markdown text into fluent, natural Hebrew. Keep the Markdown structure "
+                    "(headings, lists, tables, bold), all numbers, prices, dates, tickers and technical indicator "
+                    "names (RSI, MACD, SMA...). Output only the translation.\n\n---\n\n")
+
+
+def translate_result(r: dict):
+    """Translate the English parts of a saved analysis to Hebrew, in parallel, and save it back."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from tradingagents.llm_clients.google_client import NormalizedChatGoogleGenerativeAI as G
+
+    patch_upstream()
+    llm = G(model=FALLBACK_MODELS[0])
+    jobs = [("reports", k) for k, v in r["reports"].items() if is_english(v)]
+    jobs += [("research_turns", i) for i, t in enumerate(r["research_turns"]) if is_english(t[1])]
+    jobs += [("risk_turns", i) for i, t in enumerate(r["risk_turns"]) if is_english(t[1])]
+
+    def text_for(kind, key):
+        return r[kind][key] if kind == "reports" else strip_speaker(r[kind][key][1])
+
+    def work(item):
+        kind, key = item
+        return item, text_of(llm.invoke(TRANSLATE_PROMPT + text_for(kind, key)).content)
+
+    bar = st.progress(0.0, text="מתרגם…")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for n, ((kind, key), he) in enumerate(pool.map(work, jobs), 1):
+            if kind == "reports":
+                r["reports"][key] = he
+            else:
+                r[kind][key] = [r[kind][key][0], he]
+            bar.progress(n / len(jobs), text=f"מתרגם… {n}/{len(jobs)}")
+    if r.get("id"):
+        with open(os.path.join(RESULTS_DIR, f"{r['id']}.json"), "w", encoding="utf-8") as f:
+            json.dump(r, f, ensure_ascii=False)
+    bar.empty()
+
+
 def show_results(r, name, price):
     s = r.get("summary") or {}
     agents_s = s.get("agents") or {}
     show_html(decision_html(r, s, name, price))
+
+    english = [v for v in r["reports"].values()] + [t[1] for t in r["research_turns"] + r["risk_turns"]]
+    if any(is_english(t) for t in english):
+        st.info("חלק מהדוחות בניתוח הזה נכתבו באנגלית (לפני שהאתר עבר לעברית).")
+        if st.button("🌐  תרגם לעברית", width="stretch", key=f"tr-{r.get('id')}"):
+            try:
+                translate_result(r)
+                st.rerun()
+            except Exception as e:  # noqa: BLE001
+                st.error(quota_message(str(e)))
 
     tabs = st.tabs(["🧾 מסקנות", "🤖 הסוכנים", "🐂 שור מול דוב 🐻", "🛡️ סיכונים", "📑 דוחות", "📡 יומן"])
 
