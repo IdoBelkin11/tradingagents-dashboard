@@ -19,53 +19,139 @@ import yfinance as yf
 st.set_page_config(page_title="TradingAgents · ניתוח מניות", page_icon="📈", layout="wide")
 
 # ----------------------------------------------------------------------------- styles
+# One spacing scale (4/8/12/16/24/32 px), one radius (14px cards, 999px pills), dark palette.
 st.markdown(
     """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap');
+:root {
+  --bg: #0B0F17; --card: #121826; --card2: #182032; --line: rgba(148,163,184,.16);
+  --text: #E6EBF2; --muted: #8B97AB; --accent: #4C8DFF;
+  --bull: #34C77B; --bear: #F0525A; --neutral: #E3A93B;
+  --r: 14px; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+}
+html, body, .stApp, .stMarkdown, .stMarkdown *, button p, input, textarea, [data-baseweb="tab"] p, label p, summary p { font-family: 'Heebo', system-ui, sans-serif !important; }
 [data-testid="stMainBlockContainer"], .block-container { direction: rtl; }
-.stMarkdown, .stTextInput, .stSelectbox, .stExpander, .stAlert, .stRadio, .stMultiSelect, .stDateInput { direction: rtl; text-align: right; }
-[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none; }
+.block-container { padding: var(--s5) var(--s4) 64px !important; max-width: 1120px; }
+.stMarkdown, .stTextInput, .stSelectbox, .stExpander, .stAlert, .stRadio, .stMultiSelect, .stDateInput, .stTabs { direction: rtl; text-align: right; }
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], header [data-testid="stToolbar"] { display: none; }
+[data-testid="stHeader"] { background: transparent; height: 0; }
+[data-testid="stVerticalBlock"] { gap: var(--s3); }
 code, pre, .ltr { direction: ltr; text-align: left; }
-.block-container { padding-top: 2rem; max-width: 1250px; }
+h1, h2, h3, h4 { letter-spacing: -.01em; }
+.stMarkdown p, .stMarkdown li { line-height: 1.65; }
 
-.pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: .6rem; margin: .5rem 0 1rem; }
-.team { border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: .6rem; background: rgba(128,128,128,.04); }
-.team h4 { margin: 0 0 .45rem; font-size: .82rem; opacity: .7; font-weight: 600; }
-.agent { display: flex; align-items: center; gap: .45rem; padding: .38rem .5rem; margin-bottom: .3rem;
-         border-radius: 8px; font-size: .86rem; border: 1px solid transparent; }
-.agent .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.agent .sub { margin-inline-start: auto; font-size: .72rem; opacity: .75; }
-.agent.wait { opacity: .45; }
-.agent.wait .dot { background: #8c959f; }
-.agent.work { background: rgba(9,105,218,.10); border-color: rgba(9,105,218,.45); font-weight: 600; }
-.agent.work .dot { background: #0969da; animation: pulse 1s infinite; }
-.agent.done { background: rgba(26,127,55,.08); }
-.agent.done .dot { background: #1a7f37; }
-.agent.skip { opacity: .3; text-decoration: line-through; }
-.agent.skip .dot { background: transparent; border: 1px solid #8c959f; }
-@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
-@media (max-width: 800px) { .pipeline { grid-template-columns: 1fr 1fr; } }
+/* inputs and buttons */
+.stTextInput input { height: 52px; font-size: 1.05rem; border-radius: 12px !important; }
+.stButton > button, .stDownloadButton > button { border-radius: 12px; min-height: 48px; font-weight: 600; padding: 0 var(--s5); }
+.stButton > button[kind="primary"] { width: 100%; font-size: 1.05rem; background: linear-gradient(135deg,#4C8DFF,#6A5CFF); border: 0; }
+.stButton > button[kind="primary"]:disabled { background: var(--card2); color: var(--muted); }
+[data-testid="stExpander"] details { border-radius: var(--r); border-color: var(--line); background: var(--card); }
+.stTabs [data-baseweb="tab-list"] { gap: var(--s1); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.stTabs [data-baseweb="tab"] { padding: var(--s2) var(--s3); white-space: nowrap; font-weight: 500; }
+.stTabs [data-baseweb="tab-panel"] { padding-top: var(--s4); }
 
-.feed-item { display: flex; gap: .6rem; padding: .35rem 0; border-bottom: 1px dashed rgba(128,128,128,.2); font-size: .88rem; }
-.feed-item .t { opacity: .5; font-size: .75rem; min-width: 3.4rem; direction: ltr; }
+/* hero */
+.hero { padding: var(--s2) 0 var(--s4); }
+.hero .brand { display: flex; align-items: center; gap: var(--s3); }
+.hero .logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px;
+              background: linear-gradient(135deg,#4C8DFF,#6A5CFF); }
+.hero h1 { font-size: 1.75rem; font-weight: 800; margin: 0; padding: 0; }
+.hero p { color: var(--muted); margin: var(--s2) 0 0; font-size: .95rem; line-height: 1.6; }
 
-.decision-card { border-radius: 16px; padding: 1.2rem 1.4rem; margin: .6rem 0 1rem; }
-.decision-card .rating { font-size: 2.6rem; font-weight: 800; line-height: 1.1; }
-.decision-card .he { font-size: 1.1rem; font-weight: 600; opacity: .85; }
-.decision-card .meta { font-size: .85rem; opacity: .7; margin-top: .3rem; }
+.section-title { font-size: 1.05rem; font-weight: 700; margin: var(--s5) 0 var(--s2); display: flex; align-items: center; gap: var(--s2); }
+.section-title .hint { font-weight: 400; color: var(--muted); font-size: .85rem; }
 
-.verdict { border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: .7rem .8rem; height: 100%; }
-.verdict .who { font-weight: 700; font-size: .92rem; }
-.verdict .stance { display: inline-block; font-size: .75rem; font-weight: 700; border-radius: 999px; padding: .05rem .55rem; margin: .25rem 0 .35rem; }
-.verdict .line { font-size: .86rem; }
-.bull { background: rgba(26,127,55,.14); color: #1a7f37; }
-.bear { background: rgba(207,34,46,.13); color: #cf222e; }
-.neutral { background: rgba(154,103,0,.14); color: #9a6700; }
+/* generic card */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4); }
 
-.meter { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin: .3rem 0 .2rem; }
-.kv { border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: .6rem .8rem; }
-.kv .k { font-size: .75rem; opacity: .65; }
-.kv .v { font-size: 1.05rem; font-weight: 700; }
+/* stock header */
+.stock { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--s4); }
+.stock .name { font-size: .9rem; color: var(--muted); }
+.stock .sym { font-size: 1.5rem; font-weight: 800; }
+.stock .px { font-size: 2rem; font-weight: 800; direction: ltr; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.up { background: rgba(52,199,123,.14); color: var(--bull); }
+.down { background: rgba(240,82,90,.14); color: var(--bear); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--s2); margin-top: var(--s4); }
+.stat { background: var(--card2); border-radius: 10px; padding: var(--s2) var(--s3); }
+.stat .k { font-size: .75rem; color: var(--muted); }
+.stat .v { font-size: 1.05rem; font-weight: 700; direction: ltr; text-align: right; }
+
+/* pipeline */
+.pipeline { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: var(--s2); align-items: start; }
+.team { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3); }
+.team h4 { margin: 0 0 var(--s2); font-size: .78rem; color: var(--muted); font-weight: 600; padding: 0; }
+.agent { display: flex; align-items: center; gap: var(--s2); padding: 6px var(--s2); margin-bottom: var(--s1);
+         border-radius: 10px; font-size: .86rem; border: 1px solid transparent; }
+.agent:last-child { margin-bottom: 0; }
+.agent .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.agent .sub { margin-inline-start: auto; font-size: .7rem; color: var(--muted); white-space: nowrap; }
+.agent.wait { opacity: .5; } .agent.wait .dot { background: #5B6578; }
+.agent.work { background: rgba(76,141,255,.12); border-color: rgba(76,141,255,.5); font-weight: 600; }
+.agent.work .dot { background: var(--accent); box-shadow: 0 0 0 4px rgba(76,141,255,.2); animation: pulse 1.1s infinite; }
+.agent.work .sub { color: var(--accent); }
+.agent.done .dot { background: var(--bull); }
+.agent.skip { opacity: .25; text-decoration: line-through; } .agent.skip .dot { border: 1px solid #5B6578; }
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+
+/* live feed */
+.feed-item { display: flex; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); font-size: .88rem; line-height: 1.5; }
+.feed-item .t { color: var(--muted); font-size: .75rem; min-width: 2.8rem; direction: ltr; padding-top: 2px; font-variant-numeric: tabular-nums; }
+
+/* decision */
+.decision { border-radius: 18px; padding: var(--s5); display: grid; grid-template-columns: auto 1fr; gap: var(--s5); align-items: center; }
+.decision .badge { border-radius: 16px; padding: var(--s4) var(--s5); text-align: center; min-width: 150px; }
+.decision .rating { font-size: 2.2rem; font-weight: 800; line-height: 1; direction: ltr; }
+.decision .he { font-size: 1rem; font-weight: 700; margin-top: var(--s1); }
+.decision .label { font-size: .78rem; color: var(--muted); }
+.decision .headline { font-size: 1.15rem; font-weight: 600; line-height: 1.55; margin: var(--s1) 0 var(--s3); }
+.decision .meta { font-size: .8rem; color: var(--muted); }
+.meter { display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin: var(--s2) 0 var(--s1); background: var(--card2); }
+.legend { font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: var(--s3); }
+.legend b { color: var(--text); }
+
+/* lists & plan */
+.grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--s3); }
+.grid2b { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.card h5 { margin: 0 0 var(--s3); font-size: .95rem; font-weight: 700; padding: 0; }
+.blist { list-style: none; margin: 0; padding: 0; }
+.blist li { position: relative; padding: var(--s2) var(--s5) var(--s2) 0; border-bottom: 1px solid var(--line); font-size: .92rem; line-height: 1.6; }
+.blist li:last-child { border-bottom: 0; }
+.blist li::before { content: ""; position: absolute; right: 4px; top: 17px; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--accent)); }
+.plan { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.plan .stat .v { direction: rtl; font-size: .95rem; line-height: 1.45; }
+
+/* agent verdicts */
+.verdicts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s3); }
+.verdict { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4);
+           border-inline-start: 4px solid var(--c, var(--line)); }
+.verdict .top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); }
+.verdict .who { font-weight: 700; font-size: .95rem; }
+.verdict .tm { font-size: .72rem; color: var(--muted); display: block; margin-bottom: var(--s2); }
+.verdict .line { font-size: .88rem; line-height: 1.6; color: #C9D2DF; }
+.stance { font-size: .72rem; font-weight: 700; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.bull { background: rgba(52,199,123,.14); color: var(--bull); }
+.bear { background: rgba(240,82,90,.14); color: var(--bear); }
+.neutral { background: rgba(227,169,59,.15); color: var(--neutral); }
+
+[data-testid="stChatMessage"] { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4); direction: rtl; }
+
+@media (max-width: 900px) {
+  .pipeline { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .pipeline .team:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .block-container { padding: var(--s4) var(--s3) 48px !important; }
+  .hero h1 { font-size: 1.45rem; }
+  .hero .logo { width: 38px; height: 38px; font-size: 19px; }
+  .stock .px { font-size: 1.6rem; }
+  .decision { grid-template-columns: 1fr; padding: var(--s4); gap: var(--s3); }
+  .decision .badge { min-width: 0; }
+  .grid2, .grid2b { grid-template-columns: 1fr; }
+  .pipeline { grid-template-columns: 1fr; }
+  .verdicts { grid-template-columns: 1fr; }
+}
 </style>
 """,
     unsafe_allow_html=True,
@@ -199,6 +285,15 @@ def warm_price_cache(symbol: str, date: str):
 
 
 # ----------------------------------------------------------------------------- rendering
+STANCE_COLOR = {"bullish": "var(--bull)", "bearish": "var(--bear)", "neutral": "var(--neutral)"}
+TEAM_HE = dict(TEAMS)
+
+
+def section(title, hint=""):
+    st.markdown(f'<div class="section-title">{title}' + (f'<span class="hint">{esc(hint)}</span>' if hint else "") + "</div>",
+                unsafe_allow_html=True)
+
+
 def pipeline_html(status: dict, notes: dict) -> str:
     cols = []
     for team, title in TEAMS:
@@ -208,24 +303,132 @@ def pipeline_html(status: dict, notes: dict) -> str:
                 continue
             s = status.get(node, "wait")
             label = {"wait": "ממתין", "work": "עובד…", "done": "סיים", "skip": "לא נבחר"}[s]
-            sub = notes.get(node) or label
-            rows.append(
-                f'<div class="agent {s}"><span class="dot"></span>{icon} {esc(he)}<span class="sub">{esc(sub)}</span></div>'
-            )
+            sub = notes.get(node) if s != "work" else (notes.get(node) or label)
+            rows.append(f'<div class="agent {s}"><span class="dot"></span>{icon} {esc(he)}<span class="sub">{esc(sub or label)}</span></div>')
         cols.append(f'<div class="team"><h4>{esc(title)}</h4>{"".join(rows)}</div>')
     return f'<div class="pipeline">{"".join(cols)}</div>'
 
 
-def decision_card(rating, symbol, name, date, price):
-    he, color = RATINGS.get(rating, ("", "#57606a"))
-    price_txt = f" · מחיר {price:,.2f}" if price else ""
+def feed_html(stamp, icon, who, text):
+    return f'<div class="feed-item"><span class="t">{stamp}</span><span>{icon} <b>{esc(who)}</b> · {esc(text)}</span></div>'
+
+
+def stock_card(symbol, name, hist, info):
+    price = float(hist.iloc[-1])
+    day = (hist.iloc[-1] / hist.iloc[-2] - 1) * 100 if len(hist) > 1 else 0
+    year = (hist.iloc[-1] / hist.iloc[0] - 1) * 100
+    cur = info.get("currency", "USD")
+    stats = [("שינוי בשנה", f"{year:+.1f}%")]
+    if info.get("marketCap"):
+        stats.append(("שווי שוק", f"${info['marketCap'] / 1e9:,.0f}B"))
+    if info.get("trailingPE"):
+        stats.append(("מכפיל רווח", f"{info['trailingPE']:.1f}"))
+    if info.get("fiftyTwoWeekLow") and info.get("fiftyTwoWeekHigh"):
+        stats.append(("טווח 52 שבועות", f"{info['fiftyTwoWeekLow']:,.0f} – {info['fiftyTwoWeekHigh']:,.0f}"))
+    if info.get("sector"):
+        stats.append(("סקטור", info["sector"]))
+    cls = "up" if day >= 0 else "down"
     return f"""
-<div class="decision-card" style="background:{color}14;border:2px solid {color}55">
-  <div class="meta">ההחלטה הסופית של מנהל התיק</div>
-  <div class="rating" style="color:{color}">{esc(rating)}</div>
-  <div class="he" style="color:{color}">{esc(he)}</div>
-  <div class="meta">{esc(symbol)} · {esc(name)} · {esc(date)}{esc(price_txt)}</div>
+<div class="card">
+  <div class="stock">
+    <div><div class="name">{esc(name)}</div><div class="sym">{esc(symbol)}</div></div>
+    <div style="text-align:left"><div class="px">{price:,.2f} <span style="font-size:.9rem;color:var(--muted)">{esc(cur)}</span></div>
+      <span class="pill {cls}"><span style="direction:ltr;unicode-bidi:isolate">{day:+.2f}%</span> היום</span></div>
+  </div>
+  <div class="stats">{"".join(f'<div class="stat"><div class="k">{esc(k)}</div><div class="v">{esc(v)}</div></div>' for k, v in stats)}</div>
 </div>"""
+
+
+def price_chart(hist):
+    import altair as alt
+
+    df = hist.reset_index()
+    df.columns = ["Date", "Close"]
+    up = df["Close"].iloc[-1] >= df["Close"].iloc[0]
+    color = "#34C77B" if up else "#F0525A"
+    lo, hi = df["Close"].min(), df["Close"].max()
+    pad = (hi - lo) * 0.08
+    base = alt.Chart(df).encode(
+        x=alt.X("Date:T", axis=alt.Axis(title=None, format="%b", grid=False, labelColor="#8B97AB", domain=False, tickCount=6)),
+        y=alt.Y("Close:Q", scale=alt.Scale(domain=[lo - pad, hi + pad]),
+                axis=alt.Axis(title=None, labelColor="#8B97AB", gridColor="rgba(148,163,184,.12)", domain=False, tickCount=4)),
+        tooltip=[alt.Tooltip("Date:T", title="תאריך"), alt.Tooltip("Close:Q", title="סגירה", format=",.2f")],
+    )
+    area = base.mark_area(line={"color": color, "strokeWidth": 2},
+                          color=alt.Gradient(gradient="linear", x1=1, x2=1, y1=1, y2=0,
+                                             stops=[alt.GradientStop(color="rgba(0,0,0,0)", offset=0),
+                                                    alt.GradientStop(color=color + "55", offset=1)]))
+    return (area).properties(height=220).configure_view(strokeWidth=0).configure(background="transparent")
+
+
+def decision_html(r, s, name, price):
+    he, color = RATINGS.get(r["rating"], ("", "#8B97AB"))
+    agents_s = s.get("agents") or {}
+    counts = {"bullish": 0, "neutral": 0, "bearish": 0}
+    for v in agents_s.values():
+        counts[v.get("stance") if v.get("stance") in counts else "neutral"] += 1
+    tot = sum(counts.values())
+    meter = ""
+    if tot:
+        meter = f"""
+<div class="meter"><div style="width:{counts['bullish']/tot*100}%;background:var(--bull)"></div>
+<div style="width:{counts['neutral']/tot*100}%;background:var(--neutral)"></div>
+<div style="width:{counts['bearish']/tot*100}%;background:var(--bear)"></div></div>
+<div class="legend"><span>🟢 <b>{counts['bullish']}</b> שוריים</span><span>🟡 <b>{counts['neutral']}</b> ניטרליים</span><span>🔴 <b>{counts['bearish']}</b> דוביים</span></div>"""
+    price_txt = f" · {price:,.2f}" if price else ""
+    mins, secs = divmod(r["seconds"], 60)
+    return f"""
+<div class="decision card" style="border-color:{color}55;background:linear-gradient(135deg,{color}14,transparent 60%),var(--card)">
+  <div class="badge" style="background:{color}1f">
+    <div class="label">החלטה סופית</div>
+    <div class="rating" style="color:{color}">{esc(r['rating'])}</div>
+    <div class="he" style="color:{color}">{esc(he)}</div>
+  </div>
+  <div>
+    <div class="meta">{esc(r['symbol'])} · {esc(name)}{esc(price_txt)} · {esc(r['date'])}</div>
+    <div class="headline">{esc(s.get('headline', ''))}</div>
+    {meter}
+    <div class="meta" style="margin-top:8px">ניתוח של {mins} דק׳ {secs} שנ׳ · {esc(r['model'])}</div>
+  </div>
+</div>"""
+
+
+def blist(items, color=None):
+    style = f' style="--c:{color}"' if color else ""
+    return f'<ul class="blist"{style}>' + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>"
+
+
+def conclusions_html(s):
+    plan = s.get("plan") or {}
+    fields = [("action", "פעולה"), ("entry", "כניסה"), ("target", "יעד"), ("stop_loss", "סטופ לוס"),
+              ("horizon", "טווח זמן"), ("position_size", "גודל פוזיציה")]
+    plan_html = "".join(f'<div class="stat"><div class="k">{lab}</div><div class="v">{esc(plan[k])}</div></div>'
+                        for k, lab in fields if plan.get(k))
+    return f"""
+<div class="grid2">
+  <div class="card"><h5>💡 המסקנות העיקריות</h5>{blist(s.get('conclusions', []))}</div>
+  <div class="card"><h5>🎯 תוכנית הפעולה</h5><div class="plan">{plan_html}</div></div>
+</div>
+<div class="grid2b" style="margin-top:12px">
+  <div class="card"><h5>🚀 מה יכול להרים את המניה</h5>{blist(s.get('catalysts', []), 'var(--bull)')}</div>
+  <div class="card"><h5>⚠️ סיכונים</h5>{blist(s.get('risks', []), 'var(--bear)')}</div>
+</div>"""
+
+
+def verdicts_html(nodes, agents_s):
+    cards = []
+    for node in nodes:
+        icon, he, team = AGENTS[node]
+        v = agents_s.get(node, {})
+        stance = v.get("stance", "")
+        st_he, cls = STANCE_HE.get(stance, ("", "neutral"))
+        color = STANCE_COLOR.get(stance, "var(--line)")
+        cards.append(
+            f'<div class="verdict" style="--c:{color}"><div class="top"><span class="who">{icon} {esc(he)}</span>'
+            + (f'<span class="stance {cls}">{st_he}</span>' if st_he else "")
+            + f'</div><span class="tm">{esc(TEAM_HE[team])}</span><div class="line">{esc(v.get("verdict", ""))}</div></div>'
+        )
+    return f'<div class="verdicts">{"".join(cards)}</div>'
 
 
 # ----------------------------------------------------------------------------- summary (one extra LLM call)
@@ -290,12 +493,12 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
     order = [ANALYSTS[a][0] for a in ANALYSTS if a in analysts]
     status[order[0]] = "work"
 
-    st.markdown("#### 🗺️ מפת הסוכנים")
+    section("🗺️ מפת הסוכנים", "מי עובד עכשיו")
     pipe = st.empty()
     pipe.markdown(pipeline_html(status, notes), unsafe_allow_html=True)
     progress = st.progress(0.0, text="מתחיל…")
-    st.markdown("#### 📡 מה קורה עכשיו")
-    feed = st.container(height=420)
+    section("📡 מה קורה עכשיו", "פיד חי")
+    feed = st.container(height=380, border=True)
 
     t0 = time.time()
     log = []
@@ -307,10 +510,7 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
         stamp = f"{int(elapsed // 60)}:{int(elapsed % 60):02d}"
         log.append((stamp, icon, who, text, body))
         with feed:
-            st.markdown(
-                f'<div class="feed-item"><span class="t">{stamp}</span><span>{icon} <b>{esc(who)}</b> · {esc(text)}</span></div>',
-                unsafe_allow_html=True,
-            )
+            st.markdown(feed_html(stamp, icon, who, text), unsafe_allow_html=True)
             if body:
                 with st.expander("הצג את מה שנכתב"):
                     st.markdown(body)
@@ -447,70 +647,20 @@ def run_analysis(symbol, date, language, model, rounds, analysts):
 # ----------------------------------------------------------------------------- results view
 def show_results(r, name, price):
     s = r.get("summary") or {}
-    st.markdown(decision_card(r["rating"], r["symbol"], name, r["date"], price), unsafe_allow_html=True)
-    if s.get("headline"):
-        st.markdown(f"### {s['headline']}")
-    st.caption(f"הניתוח לקח {r['seconds'] // 60} דקות ו-{r['seconds'] % 60} שניות · מודל {r['model']}")
-
-    # Stance meter across agents
     agents_s = s.get("agents") or {}
-    if agents_s:
-        counts = {"bullish": 0, "neutral": 0, "bearish": 0}
-        for v in agents_s.values():
-            counts[v.get("stance", "neutral") if v.get("stance") in counts else "neutral"] += 1
-        tot = sum(counts.values()) or 1
-        st.markdown(
-            f"""<div style="font-size:.85rem">איך הצביעו הסוכנים: 🟢 {counts['bullish']} שוריים · 🟡 {counts['neutral']} ניטרליים · 🔴 {counts['bearish']} דוביים</div>
-<div class="meter"><div style="width:{counts['bullish']/tot*100}%;background:#1a7f37"></div>
-<div style="width:{counts['neutral']/tot*100}%;background:#d4a72c"></div>
-<div style="width:{counts['bearish']/tot*100}%;background:#cf222e"></div></div>""",
-            unsafe_allow_html=True,
-        )
+    st.markdown(decision_html(r, s, name, price), unsafe_allow_html=True)
 
-    tabs = st.tabs(["🧾 מסקנות", "🤖 מה כל סוכן החליט", "🐂🐻 דיון שוורים מול דובים", "🛡️ דיון סיכונים",
-                    "📑 דוחות מלאים", "📡 יומן ריצה"])
+    tabs = st.tabs(["🧾 מסקנות", "🤖 הסוכנים", "🐂 שור מול דוב 🐻", "🛡️ סיכונים", "📑 דוחות", "📡 יומן"])
 
     with tabs[0]:
-        c1, c2 = st.columns([3, 2])
-        with c1:
-            st.markdown("**המסקנות העיקריות**")
-            for c in s.get("conclusions", []):
-                st.markdown(f"- {c}")
-            a, b = st.columns(2)
-            with a:
-                st.markdown("**🚀 מה יכול להרים את המניה**")
-                for c in s.get("catalysts", []):
-                    st.markdown(f"- {c}")
-            with b:
-                st.markdown("**⚠️ סיכונים**")
-                for c in s.get("risks", []):
-                    st.markdown(f"- {c}")
-        with c2:
-            plan = s.get("plan") or {}
-            st.markdown("**תוכנית הפעולה**")
-            for key, label in [("action", "פעולה"), ("entry", "כניסה"), ("target", "יעד"),
-                               ("stop_loss", "סטופ לוס"), ("horizon", "טווח זמן"), ("position_size", "גודל פוזיציה")]:
-                if plan.get(key):
-                    st.markdown(f'<div class="kv" style="margin-bottom:.4rem"><div class="k">{label}</div><div class="v">{esc(plan[key])}</div></div>',
-                                unsafe_allow_html=True)
-        if not s:
+        if s:
+            st.markdown(conclusions_html(s), unsafe_allow_html=True)
+        else:
             st.markdown(r["reports"].get("Portfolio Manager", ""))
 
     with tabs[1]:
         nodes = [n for n in AGENTS if n in agents_s or n in r["reports"]]
-        for i in range(0, len(nodes), 3):
-            cols = st.columns(3)
-            for col, node in zip(cols, nodes[i:i + 3]):
-                icon, he, _ = AGENTS[node]
-                v = agents_s.get(node, {})
-                st_he, cls = STANCE_HE.get(v.get("stance", ""), ("", "neutral"))
-                col.markdown(
-                    f'<div class="verdict"><div class="who">{icon} {esc(he)}</div>'
-                    + (f'<span class="stance {cls}">{st_he}</span>' if st_he else "")
-                    + f'<div class="line">{esc(v.get("verdict", ""))}</div></div>',
-                    unsafe_allow_html=True,
-                )
-            st.write("")
+        st.markdown(verdicts_html(nodes, agents_s), unsafe_allow_html=True)
 
     debate_sum = s.get("debate") or []
 
@@ -525,29 +675,27 @@ def show_results(r, name, price):
                 with st.expander("הטיעון המלא (באנגלית)"):
                     st.markdown(strip_speaker(txt))
 
+    def show_judge(node, title, expander_title):
+        if r["reports"].get(node):
+            icon, he, _ = AGENTS[node]
+            with st.chat_message(he, avatar=icon):
+                st.markdown(f"**{title}**")
+                v = agents_s.get(node, {})
+                if v.get("verdict"):
+                    st.markdown(v["verdict"])
+                with st.expander(expander_title):
+                    st.markdown(r["reports"][node])
+
     with tabs[2]:
         st.caption("החוקר השורי והחוקר הדובי מתווכחים על בסיס דוחות האנליסטים, ומנהל המחקר מכריע.")
         show_turns(r["research_turns"], 0)
-        if r["reports"].get("Research Manager"):
-            with st.chat_message("מנהל המחקר", avatar="🧑‍⚖️"):
-                st.markdown("**מנהל המחקר · הכרעה**")
-                v = agents_s.get("Research Manager", {})
-                if v.get("verdict"):
-                    st.markdown(v["verdict"])
-                with st.expander("ההכרעה המלאה"):
-                    st.markdown(r["reports"]["Research Manager"])
+        show_judge("Research Manager", "מנהל המחקר · הכרעה", "ההכרעה המלאה")
 
     with tabs[3]:
         st.caption("שלושה אנליסטי סיכון בוחנים את הצעת הטריידר מזוויות שונות, ומנהל התיק מחליט.")
-        if r["reports"].get("Trader"):
-            with st.chat_message("טריידר", avatar="🧑‍💼"):
-                st.markdown("**הצעת הטריידר**")
-                v = agents_s.get("Trader", {})
-                if v.get("verdict"):
-                    st.markdown(v["verdict"])
-                with st.expander("התוכנית המלאה"):
-                    st.markdown(r["reports"]["Trader"])
+        show_judge("Trader", "הצעת הטריידר", "התוכנית המלאה")
         show_turns(r["risk_turns"], len(r["research_turns"]))
+        show_judge("Portfolio Manager", "מנהל התיק · החלטה סופית", "ההחלטה המלאה")
 
     with tabs[4]:
         for node in r["order"] + ["Research Manager", "Trader", "Portfolio Manager"]:
@@ -557,9 +705,8 @@ def show_results(r, name, price):
                     st.markdown(r["reports"][node])
 
     with tabs[5]:
-        for stamp, icon, who, text, _body in r["log"]:
-            st.markdown(f'<div class="feed-item"><span class="t">{stamp}</span><span>{icon} <b>{esc(who)}</b> · {esc(text)}</span></div>',
-                        unsafe_allow_html=True)
+        st.markdown('<div class="card">' + "".join(feed_html(*row[:4]) for row in r["log"]) + "</div>",
+                    unsafe_allow_html=True)
 
     md = [f"# {r['symbol']} · {r['date']}", f"**החלטה: {r['rating']}**", ""]
     if s.get("headline"):
@@ -573,15 +720,23 @@ def show_results(r, name, price):
 
 
 # ----------------------------------------------------------------------------- page
-st.title("📈 TradingAgents")
-st.caption("צוות של סוכני AI מנתח מניה כמו בית השקעות: אנליסטים, חוקרים שמתווכחים, טריידר, צוות סיכונים ומנהל תיק. "
-           "כלי מחקר בלבד, לא ייעוץ השקעות.")
+st.markdown(
+    """
+<div class="hero">
+  <div class="brand"><div class="logo">📈</div><h1>TradingAgents</h1></div>
+  <p>צוות של סוכני AI מנתח מניה כמו בית השקעות: אנליסטים, חוקרים שמתווכחים, טריידר, צוות סיכונים ומנהל תיק.
+  כלי מחקר בלבד, לא ייעוץ השקעות.</p>
+</div>""",
+    unsafe_allow_html=True,
+)
 
 api_key = get_api_key()
 if not api_key:
     st.error("חסר מפתח Gemini. הוסף GOOGLE_API_KEY בהגדרות ה-Secrets של האפליקציה.")
     st.stop()
 os.environ["GOOGLE_API_KEY"] = api_key
+
+query = st.text_input("טיקר או שם חברה", placeholder="🔎  למשל NVDA, Apple, Teva", label_visibility="collapsed")
 
 with st.expander("⚙️ הגדרות ניתוח", expanded=False):
     c1, c2 = st.columns(2)
@@ -593,13 +748,6 @@ with st.expander("⚙️ הגדרות ניתוח", expanded=False):
     labels = {k: f"{v[1]} {v[2]}" for k, v in ANALYSTS.items()}
     analysts = st.multiselect("אנליסטים", list(ANALYSTS), default=list(ANALYSTS), format_func=labels.get)
 
-if st.session_state.get("history"):
-    with st.expander(f"🕘 ניתוחים קודמים ({len(st.session_state.history)})"):
-        for i, h in enumerate(reversed(st.session_state.history)):
-            if st.button(f"{h['symbol']} · {h['date']} · {h['rating']}", key=f"h{i}", use_container_width=True):
-                st.session_state.current = h
-
-query = st.text_input("🔎 טיקר או שם חברה", placeholder="למשל NVDA, Apple, Teva")
 symbol, name, price = None, "", None
 if query:
     cands = resolve_ticker(query)
@@ -611,19 +759,13 @@ if query:
         name = info.get("longName") or info.get("shortName") or ""
         if len(hist):
             price = float(hist.iloc[-1])
-            c = st.columns(4)
-            c[0].metric(name or symbol, f"{price:,.2f}", f"{(hist.iloc[-1] / hist.iloc[-2] - 1) * 100:+.2f}% היום")
-            c[1].metric("שינוי בשנה", f"{(hist.iloc[-1] / hist.iloc[0] - 1) * 100:+.1f}%")
-            if info.get("marketCap"):
-                c[2].metric("שווי שוק", f"${info['marketCap'] / 1e9:,.0f}B")
-            if info.get("trailingPE"):
-                c[3].metric("מכפיל רווח", f"{info['trailingPE']:.1f}")
-            st.line_chart(hist, height=200)
+            st.markdown(stock_card(symbol, name or symbol, hist, info), unsafe_allow_html=True)
+            st.altair_chart(price_chart(hist), width="stretch")
     except Exception:
         st.info("לא הצלחתי למשוך גרף מחיר, אבל אפשר עדיין להריץ ניתוח.")
 
-if st.button("🚀 הרץ ניתוח", type="primary", disabled=not symbol or not analysts):
-    st.info("ניתוח מלא לוקח בדרך כלל 3 עד 10 דקות. השאר את העמוד פתוח ותראה כל סוכן בזמן שהוא עובד.")
+if st.button("🚀  הרץ ניתוח", type="primary", disabled=not symbol or not analysts, width="stretch"):
+    st.caption("ניתוח מלא לוקח בדרך כלל 3 עד 10 דקות. השאר את העמוד פתוח ותראה כל סוכן בזמן שהוא עובד.")
     try:
         result = run_analysis(symbol, str(date), language, model, rounds, analysts)
         result["name"], result["price"] = name, price
@@ -631,13 +773,19 @@ if st.button("🚀 הרץ ניתוח", type="primary", disabled=not symbol or no
         st.session_state.current = result
     except Exception as e:
         if "RESOURCE_EXHAUSTED" in str(e) or "429" in str(e):
-            st.error("נגמרה המכסה היומית החינמית של Gemini למודל הזה. בחר מודל אחר בתפריט הצד, "
+            st.error("נגמרה המכסה היומית החינמית של Gemini למודל הזה. בחר מודל אחר בהגדרות הניתוח, "
                      "או הפעל חיוב ב-Google AI Studio (ניתוח עולה סנטים בודדים).")
         else:
             st.error(f"הניתוח נכשל: {e}")
 
 cur = st.session_state.get("current")
 if cur:
-    st.divider()
-    st.markdown("## 🏁 התוצאה")
+    section("🏁 התוצאה")
     show_results(cur, cur.get("name", ""), cur.get("price"))
+
+if st.session_state.get("history"):
+    with st.expander(f"🕘 ניתוחים קודמים ({len(st.session_state.history)})"):
+        for i, h in enumerate(reversed(st.session_state.history)):
+            if st.button(f"{h['symbol']} · {h['date']} · {h['rating']}", key=f"h{i}", width="stretch"):
+                st.session_state.current = h
+                st.rerun()
