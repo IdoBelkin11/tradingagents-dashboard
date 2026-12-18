@@ -22,8 +22,9 @@ st.set_page_config(page_title="TradingAgents · ניתוח מניות", page_ico
 st.markdown(
     """
 <style>
-.stApp { direction: rtl; }
-.stMarkdown, .stTextInput, .stSelectbox, .stExpander, .stAlert, [data-testid="stSidebar"] { direction: rtl; text-align: right; }
+[data-testid="stMainBlockContainer"], .block-container { direction: rtl; }
+.stMarkdown, .stTextInput, .stSelectbox, .stExpander, .stAlert, .stRadio, .stMultiSelect, .stDateInput { direction: rtl; text-align: right; }
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none; }
 code, pre, .ltr { direction: ltr; text-align: left; }
 .block-container { padding-top: 2rem; max-width: 1250px; }
 
@@ -582,17 +583,18 @@ if not api_key:
     st.stop()
 os.environ["GOOGLE_API_KEY"] = api_key
 
-with st.sidebar:
-    st.header("⚙️ הגדרות")
-    model = st.selectbox("מודל", MODELS, help="Flash מהיר וזול. Pro מעמיק יותר, איטי יותר, ולא תמיד כלול במסלול החינמי.")
-    language = st.selectbox("שפת הדוחות", ["Hebrew", "English"])
-    rounds = st.slider("סבבי דיון", 1, 3, 1, help="יותר סבבים: דיון מעמיק יותר, אבל ארוך ויקר יותר.")
+with st.expander("⚙️ הגדרות ניתוח", expanded=False):
+    c1, c2 = st.columns(2)
+    model = c1.selectbox("מודל", MODELS, help="Flash מהיר וזול. Pro מעמיק יותר, איטי יותר, ולא תמיד כלול במסלול החינמי.")
+    language = c2.selectbox("שפת הדוחות", ["Hebrew", "English"])
+    c3, c4 = st.columns(2)
+    rounds = c3.radio("סבבי דיון", [1, 2, 3], horizontal=True, help="יותר סבבים: דיון מעמיק יותר, אבל ארוך ויקר יותר.")
+    date = c4.date_input("תאריך הניתוח", dt.date.today(), max_value=dt.date.today())
     labels = {k: f"{v[1]} {v[2]}" for k, v in ANALYSTS.items()}
     analysts = st.multiselect("אנליסטים", list(ANALYSTS), default=list(ANALYSTS), format_func=labels.get)
-    date = st.date_input("תאריך הניתוח", dt.date.today(), max_value=dt.date.today())
-    if st.session_state.get("history"):
-        st.divider()
-        st.subheader("🕘 ניתוחים קודמים")
+
+if st.session_state.get("history"):
+    with st.expander(f"🕘 ניתוחים קודמים ({len(st.session_state.history)})"):
         for i, h in enumerate(reversed(st.session_state.history)):
             if st.button(f"{h['symbol']} · {h['date']} · {h['rating']}", key=f"h{i}", use_container_width=True):
                 st.session_state.current = h
